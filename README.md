@@ -1,12 +1,12 @@
-# Simulasi CRUD MySQL dengan Stream XOR
+# Backend CRUD Kontak dengan MySQL dan Stream XOR
 
-Aplikasi **terminal (CLI) Node.js** untuk menyimpan data kontak (nama dan email) menggunakan operasi Create, Read, Update, dan Delete. Nama dan email dienkripsi sebelum masuk ke MySQL, lalu didekripsi saat dibaca. MySQL dijalankan melalui Docker Compose.
+Aplikasi **backend web Node.js** dengan REST API JSON untuk menyimpan data kontak (nama dan email) menggunakan operasi Create, Read, Update, dan Delete. Server menggunakan modul HTTP bawaan Node.js tanpa framework tambahan. Nama dan email dienkripsi sebelum masuk ke MySQL, lalu didekripsi saat dibaca. MySQL dijalankan melalui Docker Compose.
 
 ## Persyaratan
 
 - Node.js **20.18 atau lebih baru** dan npm.
 - Docker Engine atau Docker Desktop yang sedang berjalan, dengan Docker Compose v2.
-- Port lokal `3307` tersedia. Tidak perlu menginstal server MySQL di komputer.
+- Port lokal `3000` (API) dan `3307` (MySQL) tersedia. Tidak perlu menginstal server MySQL di komputer.
 
 Jalankan semua perintah dari direktori proyek.
 
@@ -16,8 +16,10 @@ Jalankan semua perintah dari direktori proyek.
 npm ci
 npm run setup
 npm run db:up
-npm start -- help
+npm start
 ```
+
+API tersedia di `http://localhost:3000/api/kontak`. Gunakan `npm run dev` untuk menjalankan server dengan restart otomatis saat kode berubah. Server memeriksa koneksi dan tabel MySQL sebelum menerima request. Hentikan dengan `Ctrl+C`.
 
 `npm run setup` membuat `.env` dari `.env.example` dan menghasilkan `XOR_KEY` acak 32 byte (64 karakter heksadesimal). Jika kunci sudah ada, perintah mempertahankannya. `.env` tidak dimasukkan ke Git. Simpan salinannya karena data tidak bisa didekripsi jika kunci hilang atau diganti.
 
@@ -25,6 +27,7 @@ npm start -- help
 
 | Variabel | Nilai / fungsi |
 | --- | --- |
+| `PORT` | `3000`, port HTTP API (opsional) |
 | `DB_HOST` | `127.0.0.1` |
 | `DB_PORT` | `3307`, diteruskan ke port 3306 container |
 | `DB_USER` | `crud_xor` |
@@ -35,19 +38,63 @@ npm start -- help
 
 Sandi bawaan hanya untuk simulasi lokal. Jika perlu mengubah port atau sandi, edit `.env` sebelum menjalankan database pertama kali. Docker menyimpan data pada volume `mysql_data`; perubahan sandi di `.env` tidak mengganti sandi akun yang sudah tersimpan dalam volume.
 
-## Simulasi CRUD
+## Endpoint CRUD
 
-Buat kontak, lalu gunakan ID yang ditampilkan aplikasi untuk perintah berikutnya (contoh di bawah memakai ID `1`).
+Semua response menggunakan JSON. POST dan PUT wajib menyertakan header `Content-Type: application/json` dan body dengan field `nama` serta `email`. PUT mengganti kedua field kontak.
+
+| Metode | Endpoint | Fungsi | Status sukses |
+| --- | --- | --- | --- |
+| GET | `/api/kontak` | Daftar semua kontak | 200 |
+| GET | `/api/kontak/:id` | Detail kontak | 200 |
+| POST | `/api/kontak` | Buat kontak | 201 |
+| PUT | `/api/kontak/:id` | Perbarui kontak | 200 |
+| DELETE | `/api/kontak/:id` | Hapus kontak | 200 |
+
+Contoh request menggunakan curl (Bash). Ganti ID `1` dengan ID hasil POST:
 
 ```sh
-npm start -- create "Budi Santoso" "budi@example.com"
-npm start -- read
-npm start -- read 1
-npm start -- update 1 "Budi Pratama" "budi.pratama@example.com"
-npm start -- read 1
+curl -i -X POST http://localhost:3000/api/kontak \
+  -H 'Content-Type: application/json' \
+  -d '{"nama":"Budi Santoso","email":"budi@example.com"}'
+
+curl http://localhost:3000/api/kontak
+curl http://localhost:3000/api/kontak/1
+
+curl -X PUT http://localhost:3000/api/kontak/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"nama":"Budi Pratama","email":"budi.pratama@example.com"}'
+
+curl -X DELETE http://localhost:3000/api/kontak/1
 ```
 
-Bandingkan data asli yang ditampilkan aplikasi dengan data terenkripsi di MySQL:
+Contoh response POST (header `Location: /api/kontak/1`):
+
+```json
+{"data":{"id":1,"nama":"Budi Santoso","email":"budi@example.com"}}
+```
+
+GET detail dan PUT mengembalikan objek kontak dalam `data`. GET daftar mengembalikan array dalam `data`, atau `{"data":[]}` jika kosong. DELETE mengembalikan `{"message":"Kontak ID 1 dihapus."}`.
+
+Nama wajib diisi (maksimal 150 karakter), email harus valid (maksimal 254 karakter), dan ID berupa bilangan bulat antara 1 dan 4294967295. Spasi di awal dan akhir nama/email dihapus. Body request dibatasi 16 KB.
+
+| Status error | Penyebab |
+| --- | --- |
+| 400 | Input, ID, atau JSON tidak valid |
+| 404 | Kontak atau endpoint tidak ditemukan |
+| 405 | Metode HTTP tidak didukung; header `Allow` berisi metode yang tersedia |
+| 413 | Body melebihi 16 KB |
+| 415 | Content-Type bukan application/json |
+| 500 | Kegagalan database atau dekripsi; detail dicatat di terminal server |
+
+Contoh response error:
+
+```json
+{"message":"Kontak ID 1 tidak ditemukan."}
+```
+
+API ini untuk simulasi lokal dan belum memiliki autentikasi. Backend menyediakan JSON untuk klien seperti curl, Postman, atau frontend terpisah.
+
+Bandingkan data asli dari API dengan data terenkripsi di MySQL:
 
 ```sh
 docker compose exec mysql mysql -u crud_xor -p crud_stream_xor
@@ -61,14 +108,7 @@ FROM kontak;
 EXIT;
 ```
 
-Nama dan email tidak disimpan sebagai kolom plaintext. Hapus kontak dan pastikan daftar berubah:
-
-```sh
-npm start -- delete 1
-npm start -- read
-```
-
-Nama wajib diisi (maksimal 150 karakter), email harus valid (maksimal 254 karakter), dan ID berupa bilangan bulat positif. ID yang tidak ditemukan, argumen keliru, serta kegagalan dekripsi menghasilkan pesan `Gagal:` dan exit code `1`.
+Nama dan email tidak disimpan sebagai kolom plaintext. Gunakan kembali `XOR_KEY` yang sama untuk membaca data dari versi CLI sebelumnya; schema database tetap kompatibel.
 
 ## Cara kerja Stream XOR
 
@@ -88,9 +128,9 @@ npm run db:up
 npm run test:integration
 ```
 
-`npm test` menguji round-trip UTF-8 lintas blok, nonce baru, serta penolakan ciphertext yang diubah dan kunci yang salah, tanpa database.
+`npm test` menguji enkripsi serta HTTP API tanpa MySQL: CRUD, bentuk response, validasi field dan ID, JSON rusak, batas body, Content-Type, routing, metode HTTP, dan penanganan error internal. Tes HTTP menggunakan port lokal sementara.
 
-`npm run test:integration` benar-benar menjalankan CLI terhadap MySQL yang dikonfigurasi di `.env`: Create, Read tunggal dan daftar, Update, Delete, validasi input, ID yang tidak ditemukan, pemeriksaan ciphertext tersimpan, serta penolakan data yang dimanipulasi. Tes membuat satu kontak sementara dan membersihkannya setelah selesai; gunakan database lokal untuk pengujian. Tes memerlukan database aktif dan kunci valid, serta akan gagal jika koneksi tidak tersedia.
+`npm run test:integration` menjalankan request HTTP terhadap MySQL yang dikonfigurasi di `.env`: Create, Read tunggal dan daftar, Update, Delete, ID yang tidak ditemukan, pemeriksaan ciphertext tersimpan, serta penolakan data yang dimanipulasi. Tes membuat satu kontak sementara dan membersihkannya setelah selesai; gunakan database lokal untuk pengujian. Tes memerlukan database aktif dan kunci valid, serta akan gagal jika koneksi tidak tersedia.
 
 ## Dump dan pemulihan database
 

@@ -5,8 +5,9 @@
   "description": "Simulasi CRUD MySQL dengan enkripsi Stream XOR",
   "scripts": {
     "setup": "node scripts/setup.js",
-    "start": "node src/cli.js",
-    "test": "node --test test/stream-xor.test.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/stream-xor.test.js test/api.test.js",
     "test:integration": "node --test test/crud.integration.test.js",
     "db:up": "docker compose up -d --wait mysql",
     "db:down": "docker compose down"
