@@ -1,0 +1,11 @@
+CREATE DATABASE IF NOT EXISTS crud_stream_xor
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE crud_stream_xor;
+
+CREATE TABLE IF NOT EXISTS kontak (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    nonce BINARY(16) NOT NULL,
+    ciphertext BLOB NOT NULL,
+    tag BINARY(32) NOT NULL
+) ENGINE=InnoDB;

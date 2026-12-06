@@ -1,0 +1,20 @@
+{
+  "name": "crud-nodejs-stream-xor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulasi CRUD MySQL dengan enkripsi Stream XOR",
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "start": "node src/cli.js",
+    "test": "node --test test/stream-xor.test.js",
+    "test:integration": "node --test test/crud.integration.test.js",
+    "db:up": "docker compose up -d --wait mysql",
+    "db:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20.18.0"
+  },
+  "dependencies": {
+    "mysql2": "^3.26.1"
+  }
+}

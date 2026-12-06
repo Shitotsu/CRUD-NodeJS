@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: crud_stream_xor
+      MYSQL_USER: ${DB_USER:-crud_xor}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Jalankan npm run setup terlebih dahulu}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Jalankan npm run setup terlebih dahulu}
+    ports:
+      - "127.0.0.1:${DB_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=TCP -h 127.0.0.1 -u $$MYSQL_USER crud_stream_xor -e 'SELECT id FROM kontak LIMIT 1' >/dev/null 2>&1"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+volumes:
+  mysql_data:
